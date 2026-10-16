@@ -7,6 +7,10 @@
     </properties>
     <body>
         <release version="3.3-SNAPSHOT" date="in GIT" description="Maintenance">
+            <action dev="asomov" type="fix" issue="101">
+                Export org.snakeyaml.engine.v2.api.lowlevel, org.snakeyaml.engine.v2.constructor.core and
+                org.snakeyaml.engine.v2.constructor.json from module-info so they can be used from named modules
+            </action>
             <action dev="asomov" type="fix">
                 Fail when the merge is recursive (a mapping merges itself)
             </action>

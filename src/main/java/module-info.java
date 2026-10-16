@@ -14,10 +14,13 @@
 module org.snakeyaml.engine {
     // Main API packages
     exports org.snakeyaml.engine.v2.api;
+    exports org.snakeyaml.engine.v2.api.lowlevel;
     exports org.snakeyaml.engine.v2.common;
     exports org.snakeyaml.engine.v2.comments;
     exports org.snakeyaml.engine.v2.composer;
     exports org.snakeyaml.engine.v2.constructor;
+    exports org.snakeyaml.engine.v2.constructor.core;
+    exports org.snakeyaml.engine.v2.constructor.json;
     exports org.snakeyaml.engine.v2.emitter;
     exports org.snakeyaml.engine.v2.env;
     exports org.snakeyaml.engine.v2.events;
