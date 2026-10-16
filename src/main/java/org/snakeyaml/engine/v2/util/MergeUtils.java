@@ -13,6 +13,7 @@
  */
 package org.snakeyaml.engine.v2.util;
 
+import org.snakeyaml.engine.v2.exceptions.ComposerException;
 import org.snakeyaml.engine.v2.nodes.MappingNode;
 import org.snakeyaml.engine.v2.nodes.Node;
 import org.snakeyaml.engine.v2.nodes.NodeTuple;
@@ -20,7 +21,9 @@ import org.snakeyaml.engine.v2.nodes.ScalarNode;
 import org.snakeyaml.engine.v2.nodes.SequenceNode;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 
@@ -57,14 +60,20 @@ public abstract class MergeUtils {
    *
    * @param node The MappingNode to process for merge keys.
    * @return A list of {@link NodeTuple} containing the merged keys and values.
+   * @throws ComposerException if the merge is recursive (a mapping merges itself)
    * @see <a href="https://yaml.org/type/merge.html">YAML Merge Key Specification</a>
    */
   public List<NodeTuple> flatten(MappingNode node) {
     List<NodeTuple> toProcess = node.getValue();
     List<NodeTuple> result = toProcess;
+    // mappings with merge keys, which were already expanded. Expanding any of them again means
+    // that its merge keys refer back to itself and the merge would never end
+    Set<MappingNode> expanded = Collections.newSetFromMap(new IdentityHashMap<>());
+    expanded.add(node);
     boolean process = true;
     while (process) {
       process = false;
+      Set<MappingNode> expandedNow = Collections.newSetFromMap(new IdentityHashMap<>());
       List<NodeTuple> updated = new ArrayList<>(toProcess.size());
       Set<String> keys = new HashSet<>(toProcess.size());
       List<NodeTuple> merges = new ArrayList<>(2);
@@ -86,6 +95,7 @@ public abstract class MergeUtils {
           SequenceNode seqNode = (SequenceNode) valueNode;
           for (Node ref : seqNode.getValue()) {
             MappingNode mergable = asMappingNode(ref);
+            checkRecursion(tuple, mergable, expanded, expandedNow);
             process = process || mergable.hasMergeTag();
             Tuple<List<NodeTuple>, Set<String>> filtered = filter(mergable.getValue(), keys);
             updated.addAll(filtered._1());
@@ -93,18 +103,39 @@ public abstract class MergeUtils {
           }
         } else {
           MappingNode mergable = asMappingNode(valueNode);
+          checkRecursion(tuple, mergable, expanded, expandedNow);
           process = process || mergable.hasMergeTag();
           Tuple<List<NodeTuple>, Set<String>> filtered = filter(mergable.getValue(), keys);
           updated.addAll(filtered._1());
           keys.addAll(filtered._2());
         }
       }
+      expanded.addAll(expandedNow);
       result = updated;
       if (process) {
         toProcess = updated;
       }
     }
     return result;
+  }
+
+  /**
+   * Fail when the mapping to merge was already expanded, which means that the merge is recursive.
+   *
+   * @param mergeTuple the tuple with the merge key
+   * @param mergable the mapping to be merged
+   * @param expanded mappings with merge keys expanded in the previous iterations
+   * @param expandedNow mappings with merge keys expanded in the current iteration
+   */
+  private void checkRecursion(NodeTuple mergeTuple, MappingNode mergable, Set<MappingNode> expanded,
+      Set<MappingNode> expandedNow) {
+    if (expanded.contains(mergable)) {
+      throw new ComposerException("recursive merge is not supported",
+          mergeTuple.getKeyNode().getStartMark());
+    }
+    if (mergable.hasMergeTag()) {
+      expandedNow.add(mergable);
+    }
   }
 
   /**

@@ -6,6 +6,11 @@
         <author email="public.somov@gmail.com">Andrey Somov</author>
     </properties>
     <body>
+        <release version="3.3-SNAPSHOT" date="in GIT" description="Maintenance">
+            <action dev="asomov" type="fix">
+                Fail when the merge is recursive (a mapping merges itself)
+            </action>
+        </release>
         <release version="3.2" date="2026-10-03" description="Maintenance">
             <action dev="asomov" type="fix" issue="99">
                 Accept TAB characters as whitespace (thanks to Marcin Stachniuk)

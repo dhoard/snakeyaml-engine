@@ -15,12 +15,14 @@ package org.snakeyaml.engine.usecases.merge;
 
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.snakeyaml.engine.v2.api.DumpSettings;
 import org.snakeyaml.engine.v2.api.LoadSettings;
 import org.snakeyaml.engine.v2.api.lowlevel.Compose;
 import org.snakeyaml.engine.v2.api.lowlevel.Present;
 import org.snakeyaml.engine.v2.api.lowlevel.Serialize;
 import org.snakeyaml.engine.v2.events.Event;
+import org.snakeyaml.engine.v2.exceptions.ComposerException;
 import org.snakeyaml.engine.v2.nodes.Node;
 import org.snakeyaml.engine.v2.schema.CoreSchema;
 import org.snakeyaml.engine.v2.util.TestUtils;
@@ -30,6 +32,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -88,5 +91,39 @@ public class MergeOnComposeTest {
       assertTrue(error.contains("Expected mapping node or an anchor referencing mapping"), error);
       assertTrue(error.contains("in reader, line 6, column 10:"), error);
     }
+  }
+
+  private void assertRecursiveMerge(String str, String position) {
+    Compose loader = new Compose(LoadSettings.builder().setSchema(new CoreSchema()).build());
+    ComposerException e = assertThrows(ComposerException.class, () -> loader.composeString(str));
+    String error = e.getMessage();
+    assertTrue(error.contains("recursive merge is not supported"), error);
+    assertTrue(error.contains(position), error);
+  }
+
+  @Test
+  @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  public void self_merge_is_rejected() {
+    assertRecursiveMerge("x: &r\n  <<: *r\n", "line 2, column 3:");
+  }
+
+  @Test
+  @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  public void self_merge_in_flow_mapping_is_rejected() {
+    assertRecursiveMerge("&r {<<: *r}", "line 1, column 5:");
+  }
+
+  @Test
+  @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  public void self_merge_in_sequence_is_rejected() {
+    assertRecursiveMerge("&r\na: 1\n<<: [*r]\n", "line 3, column 1:");
+  }
+
+  @Test
+  @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  public void merge_of_ancestor_is_allowed() {
+    Compose loader = new Compose(LoadSettings.builder().setSchema(new CoreSchema()).build());
+    Optional<Node> node = loader.composeString("&b\n<<: {x: 1}\nc:\n  <<: *b\n  y: 2\n");
+    assertTrue(node.isPresent());
   }
 }
