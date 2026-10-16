@@ -280,10 +280,11 @@ public final class LoadSettingsBuilder {
   /**
    * Provide either recommended or custom
    * <a href="https://yaml.org/spec/1.2.2/#chapter-10-recommended-schemas">schema</a> instead of
-   * default * {@link org.snakeyaml.engine.v2.schema.CoreSchema} These 3 are available
+   * default {@link org.snakeyaml.engine.v2.schema.JsonSchema}. These 3 are available
    * {@link org.snakeyaml.engine.v2.schema.FailsafeSchema},
    * {@link org.snakeyaml.engine.v2.schema.JsonSchema},
-   * {@link org.snakeyaml.engine.v2.schema.CoreSchema}.
+   * {@link org.snakeyaml.engine.v2.schema.CoreSchema}. Merge keys ({@code <<}) are only supported
+   * by {@link org.snakeyaml.engine.v2.schema.CoreSchema}.
    *
    * @param schema to be used for parsing
    * @return the builder with the provided value
