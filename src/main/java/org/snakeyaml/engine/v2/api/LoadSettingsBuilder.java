@@ -267,7 +267,10 @@ public final class LoadSettingsBuilder {
   /**
    * The max number of code points for every input YAML document in the stream. Please be aware that
    * the byte limit depends on the encoding. The presence of the document indicators '---' or/and
-   * '...' will affect the doc size (even though they do not belong to the document content)
+   * '...' will affect the doc size (even though they do not belong to the document content). The
+   * limit is enforced while reading, so a document (or a single token in it) longer than the limit
+   * fails before it is fully buffered. The limit applies to each document separately; a stream may
+   * contain many documents.
    *
    * @param codePointLimit - the max allowed size of a single YAML document in a stream
    * @return the builder with the provided value
