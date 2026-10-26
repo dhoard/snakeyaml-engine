@@ -16,7 +16,6 @@ package org.snakeyaml.engine.v2.scanner;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
-import java.util.Arrays;
 import java.util.Optional;
 import org.snakeyaml.engine.v2.api.LoadSettings;
 import org.snakeyaml.engine.v2.common.CharConstants;
@@ -275,9 +274,25 @@ public final class StreamReader {
    * @return the index in the codePointsWindow where new code points should start to be written
    */
   private int prepareWindowFor(int read) {
-    int cpIndex = (dataLength - pointer);
-    codePointsWindow = Arrays.copyOfRange(codePointsWindow, pointer, dataLength + read);
-    return cpIndex;
+    int remaining = dataLength - pointer;
+    // +1 leaves room for the char read to complete a trailing surrogate pair
+    int needed = remaining + read + 1;
+    if (pointer == 0 && needed <= codePointsWindow.length) {
+      // nothing consumed and enough room: append in place
+      return remaining;
+    }
+    // Grow geometrically while nothing is consumed (a long token is being scanned), otherwise
+    // copying the whole window on every read is quadratic. Never compact in place: a Mark keeps a
+    // reference to the old array and must keep seeing its own data.
+    int capacity = needed;
+    if (pointer == 0) {
+      capacity = (int) Math.min(Integer.MAX_VALUE - 8,
+          Math.max((long) needed, 2L * codePointsWindow.length));
+    }
+    int[] newWindow = new int[capacity];
+    System.arraycopy(codePointsWindow, pointer, newWindow, 0, remaining);
+    codePointsWindow = newWindow;
+    return remaining;
   }
 
   /**

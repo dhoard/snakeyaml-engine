@@ -1,0 +1,64 @@
+/*
+ * Copyright (c) 2018, SnakeYAML
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
+package org.snakeyaml.engine.v2.scanner;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.StringReader;
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.snakeyaml.engine.v2.api.Load;
+import org.snakeyaml.engine.v2.api.LoadSettings;
+import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException;
+
+/**
+ * The code point window of StreamReader must grow without copying the whole window on every read.
+ */
+class StreamReaderWindowTest {
+
+  @Test
+  void longTokenLoadsInLinearTime() {
+    String yaml = "\"" + "A".repeat(16_000_000) + "\"";
+    Load load = new Load(LoadSettings.builder().setCodePointLimit(Integer.MAX_VALUE).build());
+    Object result = assertTimeoutPreemptively(Duration.ofSeconds(5),
+        () -> load.loadFromReader(new StringReader(yaml)));
+    assertEquals(16_000_000, ((String) result).length());
+  }
+
+  @Test
+  void peekAcrossManyUpdatesIsCorrect() {
+    String data = "0123456789".repeat(10_000);
+    StreamReader reader =
+        new StreamReader(LoadSettings.builder().setBufferSize(16).build(), new StringReader(data));
+    // peek one step further at a time, like the scanner does (one read per call)
+    for (int i = 0; i < 100_000; i++) {
+      assertEquals('0' + i % 10, reader.peek(i), "at " + i);
+    }
+    reader.forward(50_000);
+    assertEquals('0', reader.peek());
+    assertEquals('5', reader.peek(49_995));
+  }
+
+  @Test
+  void errorSnippetAfterManyUpdates() {
+    String yaml = "a: " + "b".repeat(10_000) + "\n- x\n";
+    Load load = new Load(LoadSettings.builder().setBufferSize(16).build());
+    MarkedYamlEngineException e = assertThrows(MarkedYamlEngineException.class,
+        () -> load.loadFromReader(new StringReader(yaml)));
+    assertTrue(e.getMessage().contains("- x"), e.getMessage());
+  }
+}
