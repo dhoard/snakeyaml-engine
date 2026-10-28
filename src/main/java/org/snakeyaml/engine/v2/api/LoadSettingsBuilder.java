@@ -51,6 +51,7 @@ public final class LoadSettingsBuilder {
   private boolean useMarks;
   private Optional<EnvConfig> envConfig;
   private int codePointLimit;
+  private int scalarCodePointLimit;
   private Schema schema;
   private boolean allowNonScalarKeys;
 
@@ -79,6 +80,7 @@ public final class LoadSettingsBuilder {
     this.useMarks = true;
     this.envConfig = Optional.empty(); // no ENV substitution by default
     this.codePointLimit = 3 * 1024 * 1024; // 3 MB
+    this.scalarCodePointLimit = 64 * 1024; // 64 KB
     this.schema = new JsonSchema();
     this.allowNonScalarKeys = false;
   }
@@ -281,6 +283,21 @@ public final class LoadSettingsBuilder {
   }
 
   /**
+   * The max number of code points for a single scalar (plain, quoted or block; key or value). The
+   * scalar is counted as it is written in the source, including quotes, escape sequences, line
+   * breaks and the indentation of block scalars. A huge scalar may indicate a malicious document,
+   * that is why it is limited separately from the size of the document. The limit is enforced while
+   * reading. Default is 64 KB.
+   *
+   * @param scalarCodePointLimit - the max allowed size of a single scalar
+   * @return the builder with the provided value
+   */
+  public LoadSettingsBuilder setScalarCodePointLimit(int scalarCodePointLimit) {
+    this.scalarCodePointLimit = scalarCodePointLimit;
+    return this;
+  }
+
+  /**
    * Provide either recommended or custom
    * <a href="https://yaml.org/spec/1.2.2/#chapter-10-recommended-schemas">schema</a> instead of
    * default {@link org.snakeyaml.engine.v2.schema.JsonSchema}. These 3 are available
@@ -319,7 +336,7 @@ public final class LoadSettingsBuilder {
     return new LoadSettings(label, tagConstructors, defaultList, defaultSet, defaultMap,
         versionFunction, bufferSize, allowDuplicateKeys, allowRecursiveKeys,
         maxAliasesForCollections, useMarks, customProperties, envConfig, parseComments,
-        codePointLimit, schema, allowNonScalarKeys);
+        codePointLimit, scalarCodePointLimit, schema, allowNonScalarKeys);
   }
 }
 

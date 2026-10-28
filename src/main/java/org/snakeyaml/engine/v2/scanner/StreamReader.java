@@ -45,6 +45,14 @@ public final class StreamReader {
    */
   static final int LOOKAHEAD_SLACK = 1024;
   /**
+   * Max code points in a single scalar (see LoadSettings.getScalarCodePointLimit())
+   */
+  private final int scalarCodePointLimit;
+  /**
+   * Absolute index where the scalar being scanned starts, or -1 when no scalar is being scanned
+   */
+  private int scalarStart = -1;
+  /**
    * Read data (as a moving window for the input stream)
    */
   private int[] codePointsWindow;
@@ -85,6 +93,7 @@ public final class StreamReader {
     this.buffer = new char[loadSettings.getBufferSize() + 1];
     this.useMarks = loadSettings.getUseMarks();
     this.codePointLimit = loadSettings.getCodePointLimit();
+    this.scalarCodePointLimit = loadSettings.getScalarCodePointLimit();
   }
 
   /**
@@ -239,6 +248,11 @@ public final class StreamReader {
         throw new YamlEngineException(
             "The incoming YAML document exceeds the limit: " + codePointLimit + " code points.");
       }
+      // the slack lets the scanner look at the end of a scalar which is exactly at the limit
+      if (scalarStart >= 0
+          && (long) index - scalarStart + size > (long) scalarCodePointLimit + LOOKAHEAD_SLACK) {
+        throw scalarLimitExceeded();
+      }
       update();
     }
     return (this.pointer + size) < dataLength;
@@ -285,13 +299,27 @@ public final class StreamReader {
     // reference to the old array and must keep seeing its own data.
     int capacity = needed;
     if (pointer == 0) {
-      capacity = (int) Math.min(Integer.MAX_VALUE - 8,
+      capacity = (int) Math.min(maxWindowCapacity(),
           Math.max((long) needed, 2L * codePointsWindow.length));
     }
     int[] newWindow = new int[capacity];
     System.arraycopy(codePointsWindow, pointer, newWindow, 0, remaining);
     codePointsWindow = newWindow;
     return remaining;
+  }
+
+  /**
+   * While a scalar is scanned, ensureEnoughData() does not let the look-ahead go further than the
+   * scalar limit (plus slack) from the start of the scalar, so the window never needs more.
+   *
+   * @return the max capacity the window may grow to
+   */
+  private long maxWindowCapacity() {
+    long max = Integer.MAX_VALUE - 8;
+    if (scalarStart >= 0) {
+      max = Math.min(max, (long) scalarCodePointLimit + LOOKAHEAD_SLACK + buffer.length + 1);
+    }
+    return max;
   }
 
   /**
@@ -332,6 +360,48 @@ public final class StreamReader {
       cpIndex++;
     }
     return cpIndex;
+  }
+
+  /**
+   * Start counting the code points of a scalar (from the current position)
+   */
+  public void startScalar() {
+    this.scalarStart = this.index;
+  }
+
+  /**
+   * Stop counting the code points of the scalar and check its size
+   *
+   * @param endIndex - the absolute index (see {@link #getIndex()}) where the scalar ends
+   * @throws YamlEngineException if the scalar exceeds the limit
+   */
+  public void endScalar(int endIndex) {
+    int start = this.scalarStart;
+    clearScalar();
+    if (start >= 0 && endIndex - start > scalarCodePointLimit) {
+      throw scalarLimitExceeded();
+    }
+  }
+
+  /**
+   * Stop counting the code points of the scalar without the check (when scanning failed)
+   */
+  public void clearScalar() {
+    this.scalarStart = -1;
+  }
+
+  private YamlEngineException scalarLimitExceeded() {
+    return new YamlEngineException(
+        "The incoming YAML scalar exceeds the limit: " + scalarCodePointLimit + " code points.");
+  }
+
+  /**
+   * Only for tests
+   *
+   * @return the current capacity of the code points window
+   */
+  int windowCapacity() {
+    return codePointsWindow.length;
   }
 
   /**

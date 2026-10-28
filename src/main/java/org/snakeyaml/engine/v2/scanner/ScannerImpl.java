@@ -979,7 +979,14 @@ public final class ScannerImpl implements Scanner {
     removePossibleSimpleKey();
 
     // Scan and add SCALAR.
-    List<Token> tok = scanBlockScalar(style);
+    List<Token> tok;
+    reader.startScalar();
+    try {
+      tok = scanBlockScalar(style);
+      reader.endScalar(reader.getIndex());
+    } finally {
+      reader.clearScalar();
+    }
     addAllTokens(tok);
   }
 
@@ -1008,7 +1015,14 @@ public final class ScannerImpl implements Scanner {
     this.allowSimpleKey = false;
 
     // Scan and add SCALAR.
-    Token tok = scanFlowScalar(style);
+    Token tok;
+    reader.startScalar();
+    try {
+      tok = scanFlowScalar(style);
+      reader.endScalar(reader.getIndex());
+    } finally {
+      reader.clearScalar();
+    }
     addToken(tok);
   }
 
@@ -1025,7 +1039,13 @@ public final class ScannerImpl implements Scanner {
     this.allowSimpleKey = false;
 
     // Scan and add SCALAR. May change `allow_simple_key`.
-    Token tok = scanPlain();
+    Token tok;
+    reader.startScalar();
+    try {
+      tok = scanPlain(); // checks the size itself, the trailing spaces do not belong to the scalar
+    } finally {
+      reader.clearScalar();
+    }
     addToken(tok);
   }
 
@@ -2009,6 +2029,7 @@ public final class ScannerImpl implements Scanner {
     StringBuilder chunks = new StringBuilder();
     Optional<Mark> startMark = reader.getMark();
     Optional<Mark> endMark = startMark;
+    int endIndex = reader.getIndex();
     int plainIndent = this.indent + 1;
     String spaces = "";
     while (true) {
@@ -2039,12 +2060,14 @@ public final class ScannerImpl implements Scanner {
       chunks.append(spaces);
       chunks.append(reader.prefixForward(length));
       endMark = reader.getMark();
+      endIndex = reader.getIndex();
       spaces = scanPlainSpaces();
       if (spaces.isEmpty() || reader.peek() == '#'
           || (isBlockContext() && this.reader.getColumn() < plainIndent)) {
         break;
       }
     }
+    reader.endScalar(endIndex);
     return new ScalarToken(chunks.toString(), true, startMark, endMark);
   }
 

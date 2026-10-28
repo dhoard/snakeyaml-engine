@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.snakeyaml.engine.v2.api.Load;
 import org.snakeyaml.engine.v2.api.LoadSettings;
 import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException;
+import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
 
 /**
  * The code point window of StreamReader must grow without copying the whole window on every read.
@@ -33,7 +34,8 @@ class StreamReaderWindowTest {
   @Test
   void longTokenLoadsInLinearTime() {
     String yaml = "\"" + "A".repeat(16_000_000) + "\"";
-    Load load = new Load(LoadSettings.builder().setCodePointLimit(Integer.MAX_VALUE).build());
+    Load load = new Load(LoadSettings.builder().setCodePointLimit(Integer.MAX_VALUE)
+        .setScalarCodePointLimit(Integer.MAX_VALUE).build());
     Object result = assertTimeoutPreemptively(Duration.ofSeconds(5),
         () -> load.loadFromReader(new StringReader(yaml)));
     assertEquals(16_000_000, ((String) result).length());
@@ -51,6 +53,23 @@ class StreamReaderWindowTest {
     reader.forward(50_000);
     assertEquals('0', reader.peek());
     assertEquals('5', reader.peek(49_995));
+  }
+
+  @Test
+  void windowBoundedByScalarLimit() {
+    LoadSettings settings =
+        LoadSettings.builder().setScalarCodePointLimit(1000).setBufferSize(16).build();
+    StreamReader reader = new StreamReader(settings, new StringReader("a".repeat(100_000)));
+    reader.startScalar();
+    YamlEngineException e = assertThrows(YamlEngineException.class, () -> {
+      // one read per call, like the scanner
+      for (int i = 0; i < 100_000; i++) {
+        reader.peek(i);
+      }
+    });
+    assertEquals("The incoming YAML scalar exceeds the limit: 1000 code points.", e.getMessage());
+    assertTrue(reader.windowCapacity() <= 1000 + StreamReader.LOOKAHEAD_SLACK + 16 + 2,
+        "capacity " + reader.windowCapacity());
   }
 
   @Test

@@ -85,7 +85,9 @@ class CodePointLimitStreamingTest {
   }
 
   private static Load load(int limit) {
-    return new Load(LoadSettings.builder().setCodePointLimit(limit).build());
+    // only the document limit is tested here
+    return new Load(LoadSettings.builder().setCodePointLimit(limit)
+        .setScalarCodePointLimit(Integer.MAX_VALUE).build());
   }
 
   private static void assertLimitExceeded(int limit, CountingReader reader, long bound) {
@@ -133,7 +135,7 @@ class CodePointLimitStreamingTest {
   @Test
   void defaultLimitStopsReadingEarly() {
     CountingReader reader = new CountingReader("\"", 'A', 10_000_000, "");
-    Load load = new Load(LoadSettings.builder().build());
+    Load load = new Load(LoadSettings.builder().setScalarCodePointLimit(Integer.MAX_VALUE).build());
     YamlEngineException e =
         assertThrows(YamlEngineException.class, () -> load.loadFromReader(reader));
     assertEquals("The incoming YAML document exceeds the limit: 3145728 code points.",

@@ -7,6 +7,10 @@
     </properties>
     <body>
         <release version="3.3-SNAPSHOT" date="in GIT" description="Maintenance">
+            <action dev="asomov" type="add">
+                Add LoadSettings.scalarCodePointLimit (default 64 KB) to reject huge scalars from untrusted input.
+                The limit is checked while reading. Use setScalarCodePointLimit() to allow larger scalars.
+            </action>
             <action dev="asomov" type="fix">
                 Enforce the code point limit while reading the input, not only between tokens, so a single
                 long token (quoted or plain scalar, comment) fails before it is fully buffered.
