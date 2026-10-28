@@ -110,6 +110,15 @@ class ScalarSizeLimitTest {
   }
 
   @Test
+  void longWhitespaceAfterShortPlainLoads() {
+    // the whitespace after a plain scalar is consumed while scanning it, but does not belong to it
+    Load defaults = new Load(LoadSettings.builder().build());
+    Map<?, ?> map = (Map<?, ?>) defaults.loadFromString("k: a" + " ".repeat(100_000) + "\nn: b\n");
+    assertEquals("a", map.get("k"));
+    assertEquals("b", map.get("n"));
+  }
+
+  @Test
   void hugeStreamedScalarFailsEarly() {
     Load strict = new Load(LoadSettings.builder().setScalarCodePointLimit(64 * 1024)
         .setCodePointLimit(Integer.MAX_VALUE).build());

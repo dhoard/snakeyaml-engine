@@ -375,6 +375,15 @@ public final class StreamReader {
   }
 
   /**
+   * Continue counting the code points of a scalar after {@link #clearScalar()}
+   *
+   * @param startIndex - the absolute index (see {@link #getIndex()}) where the scalar starts
+   */
+  public void resumeScalar(int startIndex) {
+    this.scalarStart = startIndex;
+  }
+
+  /**
    * Stop counting the code points of the scalar and check its size
    *
    * @param endIndex - the absolute index (see {@link #getIndex()}) where the scalar ends

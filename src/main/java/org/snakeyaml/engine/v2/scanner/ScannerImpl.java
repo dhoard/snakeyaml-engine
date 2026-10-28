@@ -2029,7 +2029,8 @@ public final class ScannerImpl implements Scanner {
     StringBuilder chunks = new StringBuilder();
     Optional<Mark> startMark = reader.getMark();
     Optional<Mark> endMark = startMark;
-    int endIndex = reader.getIndex();
+    final int startIndex = reader.getIndex();
+    int endIndex = startIndex;
     int plainIndent = this.indent + 1;
     String spaces = "";
     while (true) {
@@ -2061,7 +2062,10 @@ public final class ScannerImpl implements Scanner {
       chunks.append(reader.prefixForward(length));
       endMark = reader.getMark();
       endIndex = reader.getIndex();
+      // the whitespace may follow the scalar (it does not belong to it): do not limit it here
+      reader.clearScalar();
       spaces = scanPlainSpaces();
+      reader.resumeScalar(startIndex);
       if (spaces.isEmpty() || reader.peek() == '#'
           || (isBlockContext() && this.reader.getColumn() < plainIndent)) {
         break;
