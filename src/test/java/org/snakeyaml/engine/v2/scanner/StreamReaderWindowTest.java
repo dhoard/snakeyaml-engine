@@ -73,6 +73,26 @@ class StreamReaderWindowTest {
   }
 
   @Test
+  void windowDoesNotOutgrowCodePointLimit() {
+    int limit = 1000;
+    LoadSettings settings =
+        LoadSettings.builder().setCodePointLimit(limit).setBufferSize(16).build();
+    StreamReader reader = new StreamReader(settings, new StringReader("a".repeat(10_000)));
+    // no scalar: only the document limit applies; one read per peek call
+    for (int i = 0; i < limit + StreamReader.LOOKAHEAD_SLACK; i++) {
+      assertEquals('a', reader.peek(i), "at " + i);
+    }
+    assertTrue(reader.windowCapacity() <= limit + StreamReader.LOOKAHEAD_SLACK + 16 + 2,
+        "capacity " + reader.windowCapacity());
+    // the limit is checked when more data has to be read (the rest of the last buffer is allowed)
+    assertThrows(YamlEngineException.class, () -> {
+      for (int i = limit + StreamReader.LOOKAHEAD_SLACK; i < 10_000; i++) {
+        reader.peek(i);
+      }
+    });
+  }
+
+  @Test
   void errorSnippetAfterManyUpdates() {
     String yaml = "a: " + "b".repeat(10_000) + "\n- x\n";
     Load load = new Load(LoadSettings.builder().setBufferSize(16).build());

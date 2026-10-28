@@ -290,6 +290,10 @@ public final class StreamReader {
   private int prepareWindowFor(int read) {
     int remaining = dataLength - pointer;
     int needed = remaining + read;
+    if (needed > maxWindowCapacity()) {
+      // ensureEnoughData() must have refused to read
+      throw new IllegalStateException("code points window overflow: " + needed);
+    }
     if (pointer == 0 && needed <= codePointsWindow.length) {
       // nothing consumed and enough room: append in place
       return remaining;
@@ -309,13 +313,14 @@ public final class StreamReader {
   }
 
   /**
-   * While a scalar is scanned, ensureEnoughData() does not let the look-ahead go further than the
-   * scalar limit (plus slack) from the start of the scalar, so the window never needs more.
+   * ensureEnoughData() does not let the look-ahead go further than the document limit (and, while a
+   * scalar is scanned, the scalar limit) plus slack, so the window never needs more.
    *
    * @return the max capacity the window may grow to
    */
   private long maxWindowCapacity() {
-    long max = Integer.MAX_VALUE - 8;
+    long max = Math.min(Integer.MAX_VALUE - 8,
+        (long) codePointLimit + LOOKAHEAD_SLACK + buffer.length + 1);
     if (scalarStart >= 0) {
       max = Math.min(max, (long) scalarCodePointLimit + LOOKAHEAD_SLACK + buffer.length + 1);
     }
