@@ -258,8 +258,8 @@ public final class StreamReader {
         eof = true;
         return;
       }
-      int cpIndex = prepareWindowFor(read);
       read = extendIfTrailingHighSurrogate(read);
+      int cpIndex = prepareWindowFor(read);
       dataLength = transcodeAndValidateToWindow(read, cpIndex);
       pointer = 0;
     } catch (IOException ioe) {
@@ -275,8 +275,7 @@ public final class StreamReader {
    */
   private int prepareWindowFor(int read) {
     int remaining = dataLength - pointer;
-    // +1 leaves room for the char read to complete a trailing surrogate pair
-    int needed = remaining + read + 1;
+    int needed = remaining + read;
     if (pointer == 0 && needed <= codePointsWindow.length) {
       // nothing consumed and enough room: append in place
       return remaining;
