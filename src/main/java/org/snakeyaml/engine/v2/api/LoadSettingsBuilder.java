@@ -51,7 +51,7 @@ public final class LoadSettingsBuilder {
   private boolean useMarks;
   private Optional<EnvConfig> envConfig;
   private int codePointLimit;
-  private int scalarCodePointLimit;
+  private SizeLimiter sizeLimiter;
   private Schema schema;
   private boolean allowNonScalarKeys;
 
@@ -80,7 +80,7 @@ public final class LoadSettingsBuilder {
     this.useMarks = true;
     this.envConfig = Optional.empty(); // no ENV substitution by default
     this.codePointLimit = 3 * 1024 * 1024; // 3 MB
-    this.scalarCodePointLimit = 64 * 1024; // 64 KB
+    this.sizeLimiter = SizeLimiter.defaults();
     this.schema = new JsonSchema();
     this.allowNonScalarKeys = false;
   }
@@ -283,17 +283,16 @@ public final class LoadSettingsBuilder {
   }
 
   /**
-   * The max number of code points for a single scalar (plain, quoted or block; key or value). The
-   * scalar is counted as it is written in the source, including quotes, escape sequences, line
-   * breaks and the indentation of block scalars. A huge scalar may indicate a malicious document,
-   * that is why it is limited separately from the size of the document. The limit is enforced while
-   * reading. Default is 64 KB.
+   * Limit the size of single tokens: scalars, comments, tags (and directives), anchors and aliases.
+   * A huge token may indicate a malicious document, that is why every token is limited separately
+   * from the size of the whole document ({@link #setCodePointLimit(int)}). The limits are enforced
+   * while reading. See {@link SizeLimiter} for what is counted and for the defaults.
    *
-   * @param scalarCodePointLimit - the max allowed size of a single scalar
+   * @param sizeLimiter - the limits, {@link SizeLimiter#unlimited()} for trusted input
    * @return the builder with the provided value
    */
-  public LoadSettingsBuilder setScalarCodePointLimit(int scalarCodePointLimit) {
-    this.scalarCodePointLimit = scalarCodePointLimit;
+  public LoadSettingsBuilder setSizeLimiter(SizeLimiter sizeLimiter) {
+    this.sizeLimiter = Objects.requireNonNull(sizeLimiter, "sizeLimiter must be provided");
     return this;
   }
 
@@ -336,7 +335,7 @@ public final class LoadSettingsBuilder {
     return new LoadSettings(label, tagConstructors, defaultList, defaultSet, defaultMap,
         versionFunction, bufferSize, allowDuplicateKeys, allowRecursiveKeys,
         maxAliasesForCollections, useMarks, customProperties, envConfig, parseComments,
-        codePointLimit, scalarCodePointLimit, schema, allowNonScalarKeys);
+        codePointLimit, sizeLimiter, schema, allowNonScalarKeys);
   }
 }
 

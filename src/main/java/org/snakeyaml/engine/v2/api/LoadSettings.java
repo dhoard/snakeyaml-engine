@@ -44,7 +44,7 @@ public final class LoadSettings {
   private final boolean useMarks;
   private final Optional<EnvConfig> envConfig;
   private final int codePointLimit;
-  private final int scalarCodePointLimit;
+  private final SizeLimiter sizeLimiter;
   private final Schema schema;
   private final boolean allowNonScalarKeys;
 
@@ -57,7 +57,7 @@ public final class LoadSettings {
       Integer bufferSize, boolean allowDuplicateKeys, boolean allowRecursiveKeys,
       int maxAliasesForCollections, boolean useMarks, Map<SettingKey, Object> customProperties,
       Optional<EnvConfig> envConfig, boolean parseComments, int codePointLimit,
-      int scalarCodePointLimit, Schema schema, boolean allowNonScalarKeys) {
+      SizeLimiter sizeLimiter, Schema schema, boolean allowNonScalarKeys) {
     this.label = label;
     this.tagConstructors = tagConstructors;
     this.defaultList = defaultList;
@@ -73,7 +73,7 @@ public final class LoadSettings {
     this.customProperties = customProperties;
     this.envConfig = envConfig;
     this.codePointLimit = codePointLimit;
-    this.scalarCodePointLimit = scalarCodePointLimit;
+    this.sizeLimiter = sizeLimiter;
     this.schema = schema;
     this.allowNonScalarKeys = allowNonScalarKeys;
   }
@@ -147,8 +147,11 @@ public final class LoadSettings {
     return codePointLimit;
   }
 
-  public int getScalarCodePointLimit() {
-    return scalarCodePointLimit;
+  /**
+   * @return the limits for the size of single tokens (scalars, comments, tags, anchors and aliases)
+   */
+  public SizeLimiter getSizeLimiter() {
+    return sizeLimiter;
   }
 
   public Schema getSchema() {

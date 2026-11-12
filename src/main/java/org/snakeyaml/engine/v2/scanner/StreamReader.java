@@ -45,7 +45,7 @@ public final class StreamReader {
    */
   static final int LOOKAHEAD_SLACK = 1024;
   /**
-   * Max code points in a single scalar (see LoadSettings.getScalarCodePointLimit())
+   * Max code points in a single scalar (see SizeLimiter.getScalarLimit())
    */
   private final int scalarCodePointLimit;
   /**
@@ -93,7 +93,7 @@ public final class StreamReader {
     this.buffer = new char[loadSettings.getBufferSize() + 1];
     this.useMarks = loadSettings.getUseMarks();
     this.codePointLimit = loadSettings.getCodePointLimit();
-    this.scalarCodePointLimit = loadSettings.getScalarCodePointLimit();
+    this.scalarCodePointLimit = loadSettings.getSizeLimiter().getScalarLimit();
   }
 
   /**

@@ -22,6 +22,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.snakeyaml.engine.v2.api.Load;
 import org.snakeyaml.engine.v2.api.LoadSettings;
+import org.snakeyaml.engine.v2.api.SizeLimiter;
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
 
 /**
@@ -34,7 +35,8 @@ class ScalarSizeLimitTest {
   private static final String MESSAGE =
       "The incoming YAML scalar exceeds the limit: " + LIMIT + " code points.";
 
-  private final Load load = new Load(LoadSettings.builder().setScalarCodePointLimit(LIMIT).build());
+  private final Load load = new Load(
+      LoadSettings.builder().setSizeLimiter(SizeLimiter.defaults().withScalarLimit(LIMIT)).build());
 
   private void assertFails(String yaml) {
     YamlEngineException e =
@@ -44,7 +46,7 @@ class ScalarSizeLimitTest {
 
   @Test
   void defaultIs64K() {
-    assertEquals(64 * 1024, LoadSettings.builder().build().getScalarCodePointLimit());
+    assertEquals(64 * 1024, LoadSettings.builder().build().getSizeLimiter().getScalarLimit());
   }
 
   @Test
@@ -120,8 +122,9 @@ class ScalarSizeLimitTest {
 
   @Test
   void hugeStreamedScalarFailsEarly() {
-    Load strict = new Load(LoadSettings.builder().setScalarCodePointLimit(64 * 1024)
-        .setCodePointLimit(Integer.MAX_VALUE).build());
+    Load strict = new Load(
+        LoadSettings.builder().setSizeLimiter(SizeLimiter.defaults().withScalarLimit(64 * 1024))
+            .setCodePointLimit(Integer.MAX_VALUE).build());
     CodePointLimitStreamingTest.CountingReader reader =
         new CodePointLimitStreamingTest.CountingReader("k: ", 'a', 100_000_000L, "\n");
     YamlEngineException e = assertTimeoutPreemptively(Duration.ofSeconds(1),

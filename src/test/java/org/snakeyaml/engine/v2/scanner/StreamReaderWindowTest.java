@@ -23,6 +23,7 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.snakeyaml.engine.v2.api.Load;
 import org.snakeyaml.engine.v2.api.LoadSettings;
+import org.snakeyaml.engine.v2.api.SizeLimiter;
 import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException;
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
 
@@ -35,7 +36,7 @@ class StreamReaderWindowTest {
   void longTokenLoadsInLinearTime() {
     String yaml = "\"" + "A".repeat(16_000_000) + "\"";
     Load load = new Load(LoadSettings.builder().setCodePointLimit(Integer.MAX_VALUE)
-        .setScalarCodePointLimit(Integer.MAX_VALUE).build());
+        .setSizeLimiter(SizeLimiter.unlimited()).build());
     Object result = assertTimeoutPreemptively(Duration.ofSeconds(5),
         () -> load.loadFromReader(new StringReader(yaml)));
     assertEquals(16_000_000, ((String) result).length());
@@ -57,8 +58,8 @@ class StreamReaderWindowTest {
 
   @Test
   void windowBoundedByScalarLimit() {
-    LoadSettings settings =
-        LoadSettings.builder().setScalarCodePointLimit(1000).setBufferSize(16).build();
+    LoadSettings settings = LoadSettings.builder()
+        .setSizeLimiter(SizeLimiter.defaults().withScalarLimit(1000)).setBufferSize(16).build();
     StreamReader reader = new StreamReader(settings, new StringReader("a".repeat(100_000)));
     reader.startScalar();
     YamlEngineException e = assertThrows(YamlEngineException.class, () -> {

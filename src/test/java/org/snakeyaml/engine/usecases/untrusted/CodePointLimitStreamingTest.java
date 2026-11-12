@@ -25,6 +25,7 @@ import java.util.Iterator;
 import org.junit.jupiter.api.Test;
 import org.snakeyaml.engine.v2.api.Load;
 import org.snakeyaml.engine.v2.api.LoadSettings;
+import org.snakeyaml.engine.v2.api.SizeLimiter;
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
 
 /**
@@ -87,7 +88,7 @@ class CodePointLimitStreamingTest {
   private static Load load(int limit) {
     // only the document limit is tested here
     return new Load(LoadSettings.builder().setCodePointLimit(limit)
-        .setScalarCodePointLimit(Integer.MAX_VALUE).build());
+        .setSizeLimiter(SizeLimiter.unlimited()).build());
   }
 
   private static void assertLimitExceeded(int limit, CountingReader reader, long bound) {
@@ -135,7 +136,7 @@ class CodePointLimitStreamingTest {
   @Test
   void defaultLimitStopsReadingEarly() {
     CountingReader reader = new CountingReader("\"", 'A', 10_000_000, "");
-    Load load = new Load(LoadSettings.builder().setScalarCodePointLimit(Integer.MAX_VALUE).build());
+    Load load = new Load(LoadSettings.builder().setSizeLimiter(SizeLimiter.unlimited()).build());
     YamlEngineException e =
         assertThrows(YamlEngineException.class, () -> load.loadFromReader(reader));
     assertEquals("The incoming YAML document exceeds the limit: 3145728 code points.",
