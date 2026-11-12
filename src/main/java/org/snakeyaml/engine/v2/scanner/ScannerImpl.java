@@ -972,7 +972,7 @@ public final class ScannerImpl implements Scanner {
     this.allowSimpleKey = false;
 
     // Scan and add TAG.
-    Token tok = scanTag();
+    Token tok = limited(LimitedToken.TAG, this::scanTag);
     addToken(tok);
   }
 
@@ -1304,7 +1304,7 @@ public final class ScannerImpl implements Scanner {
     Optional<Mark> startMark = reader.getMark();
     Optional<Mark> endMark;
     reader.forward();
-    String name = scanDirectiveName(startMark);
+    String name = limited(LimitedToken.TAG, () -> scanDirectiveName(startMark));
     Optional<List<?>> value;
     if (DirectiveToken.YAML_DIRECTIVE.equals(name)) {
       value = Optional.of(scanYamlDirectiveValue(startMark));
@@ -1314,18 +1314,29 @@ public final class ScannerImpl implements Scanner {
       endMark = reader.getMark();
     } else {
       endMark = reader.getMark();
-      int ff = 0;
-      while (CharConstants.NULL_OR_LINEBR.hasNo(reader.peek(ff))) {
-        ff++;
-      }
-      if (ff > 0) {
-        reader.forward(ff);
-      }
+      // the parameters of a reserved directive are ignored like a comment
+      limited(LimitedToken.COMMENT, this::skipToLineBreak);
       value = Optional.empty();
     }
     CommentToken commentToken = scanDirectiveIgnoredLine(startMark);
     DirectiveToken token = new DirectiveToken(name, value, startMark, endMark);
     return makeTokenList(token, commentToken);
+  }
+
+  /**
+   * Skip to the next line break or the end of the stream
+   *
+   * @return the number of skipped code points
+   */
+  private Integer skipToLineBreak() {
+    int ff = 0;
+    while (CharConstants.NULL_OR_LINEBR.hasNo(reader.peek(ff))) {
+      ff++;
+    }
+    if (ff > 0) {
+      reader.forward(ff);
+    }
+    return ff;
   }
 
   /**
@@ -1424,11 +1435,11 @@ public final class ScannerImpl implements Scanner {
     while (reader.peek() == ' ' || reader.peek() == '\t') {
       reader.forward();
     }
-    String handle = scanTagDirectiveHandle(startMark);
+    String handle = limited(LimitedToken.TAG, () -> scanTagDirectiveHandle(startMark));
     while (reader.peek() == ' ' || reader.peek() == '\t') {
       reader.forward();
     }
-    String prefix = scanTagDirectivePrefix(startMark);
+    String prefix = limited(LimitedToken.TAG, () -> scanTagDirectivePrefix(startMark));
     List<String> result = new ArrayList<>(2);
     result.add(handle);
     result.add(prefix);

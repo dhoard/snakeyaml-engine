@@ -24,6 +24,9 @@ import org.junit.jupiter.api.Test;
 import org.snakeyaml.engine.v2.api.Load;
 import org.snakeyaml.engine.v2.api.LoadSettings;
 import org.snakeyaml.engine.v2.api.SizeLimiter;
+import org.snakeyaml.engine.v2.api.lowlevel.Parse;
+import org.snakeyaml.engine.v2.events.Event;
+import org.snakeyaml.engine.v2.events.ScalarEvent;
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
 
 /**
@@ -113,5 +116,55 @@ class TokenSizeLimitTest {
   void readerStateResetAfterAnchorFailure() {
     assertFails("&" + "a".repeat(LIMIT) + " v", "anchor");
     assertEquals(Map.of("ok", 1), load.loadFromString("ok: 1"));
+  }
+
+  // tags and directives
+
+  private static String parsedScalarTag(String yaml) {
+    Parse parse = new Parse(LoadSettings.builder().setSizeLimiter(LIMITER).build());
+    for (Event event : parse.parseString(yaml)) {
+      if (event instanceof ScalarEvent) {
+        return ((ScalarEvent) event).getTag().orElse(null);
+      }
+    }
+    return null;
+  }
+
+  @Test
+  void shorthandTagAtLimitParses() {
+    // '!' counts
+    String tag = "!" + "t".repeat(LIMIT - 1);
+    assertEquals(tag, parsedScalarTag(tag + " v"));
+  }
+
+  @Test
+  void shorthandTagOverLimitFails() {
+    assertFails("!" + "t".repeat(LIMIT) + " v", "tag");
+  }
+
+  @Test
+  void verbatimTagOverLimitFails() {
+    assertFails("!<" + "t".repeat(LIMIT) + "> v", "tag");
+  }
+
+  @Test
+  void tagDirectivePrefixAtLimitParses() {
+    String prefix = "tag:" + "p".repeat(LIMIT - 4);
+    assertEquals(prefix + "x", parsedScalarTag("%TAG !e! " + prefix + "\n---\n!e!x v"));
+  }
+
+  @Test
+  void tagDirectivePrefixOverLimitFails() {
+    assertFails("%TAG !e! tag:" + "p".repeat(LIMIT) + "\n---\n!e!x v", "tag");
+  }
+
+  @Test
+  void directiveNameOverLimitFails() {
+    assertFails("%" + "D".repeat(LIMIT + 1) + "\n---\nv", "tag");
+  }
+
+  @Test
+  void reservedDirectiveParametersLimitedAsComment() {
+    assertFails("%FOO " + "p".repeat(LIMIT + 1) + "\n---\nv", "comment");
   }
 }
