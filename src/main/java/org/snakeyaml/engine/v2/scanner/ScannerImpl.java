@@ -1276,6 +1276,10 @@ public final class ScannerImpl implements Scanner {
   }
 
   private CommentToken scanComment(CommentType type) {
+    return limited(LimitedToken.COMMENT, () -> scanCommentUnlimited(type));
+  }
+
+  private CommentToken scanCommentUnlimited(CommentType type) {
     // See the specification for details.
     Optional<Mark> startMark = reader.getMark();
     reader.forward();

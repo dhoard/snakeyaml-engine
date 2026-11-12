@@ -1,0 +1,91 @@
+/*
+ * Copyright (c) 2018, SnakeYAML
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
+package org.snakeyaml.engine.usecases.untrusted;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+
+import java.time.Duration;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.snakeyaml.engine.v2.api.Load;
+import org.snakeyaml.engine.v2.api.LoadSettings;
+import org.snakeyaml.engine.v2.api.SizeLimiter;
+import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
+
+/**
+ * Comments, tags, directives, anchors and aliases are limited by SizeLimiter like scalars.
+ */
+class TokenSizeLimitTest {
+
+  private static final int LIMIT = 100;
+  private static final SizeLimiter LIMITER = SizeLimiter.defaults().withScalarLimit(1000)
+      .withCommentLimit(LIMIT).withTagLimit(LIMIT).withAnchorLimit(LIMIT);
+
+  private final Load load = new Load(LoadSettings.builder().setSizeLimiter(LIMITER).build());
+
+  private static void assertFails(Load load, String yaml, String kind) {
+    YamlEngineException e =
+        assertThrows(YamlEngineException.class, () -> load.loadFromString(yaml));
+    assertEquals("The incoming YAML " + kind + " exceeds the limit: " + LIMIT + " code points.",
+        e.getMessage());
+  }
+
+  private void assertFails(String yaml, String kind) {
+    assertFails(load, yaml, kind);
+  }
+
+  // comments
+
+  @Test
+  void commentAtLimitLoads() {
+    // '#' counts
+    assertEquals(Map.of("k", "v"), load.loadFromString("k: v #" + "c".repeat(LIMIT - 1)));
+  }
+
+  @Test
+  void commentOverLimitFails() {
+    assertFails("k: v #" + "c".repeat(LIMIT), "comment");
+  }
+
+  @Test
+  void blockCommentOverLimitFails() {
+    assertFails("#" + "c".repeat(LIMIT) + "\nk: v", "comment");
+  }
+
+  @Test
+  void commentOverLimitFailsWithParseComments() {
+    Load withComments =
+        new Load(LoadSettings.builder().setSizeLimiter(LIMITER).setParseComments(true).build());
+    assertFails(withComments, "k: v #" + "c".repeat(LIMIT), "comment");
+  }
+
+  @Test
+  void commentInBlockScalarHeaderCountsTowardScalar() {
+    // the comment is longer than the comment limit, the whole block scalar is under the scalar
+    // limit
+    assertEquals("x\n", load.loadFromString("|  #" + "c".repeat(150) + "\n  x\n"));
+  }
+
+  @Test
+  void hugeStreamedCommentFailsEarly() {
+    Load strict = new Load(LoadSettings.builder().setCodePointLimit(Integer.MAX_VALUE).build());
+    CodePointLimitStreamingTest.CountingReader reader =
+        new CodePointLimitStreamingTest.CountingReader("#", 'c', 100_000_000L, "\n");
+    YamlEngineException e = assertTimeoutPreemptively(Duration.ofSeconds(1),
+        () -> assertThrows(YamlEngineException.class, () -> strict.loadFromReader(reader)));
+    assertEquals("The incoming YAML comment exceeds the limit: 65536 code points.", e.getMessage());
+  }
+}
