@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.snakeyaml.engine.v2.api.Load;
@@ -87,5 +88,30 @@ class TokenSizeLimitTest {
     YamlEngineException e = assertTimeoutPreemptively(Duration.ofSeconds(1),
         () -> assertThrows(YamlEngineException.class, () -> strict.loadFromReader(reader)));
     assertEquals("The incoming YAML comment exceeds the limit: 65536 code points.", e.getMessage());
+  }
+
+  // anchors and aliases
+
+  @Test
+  void anchorAndAliasAtLimitLoad() {
+    // '&' and '*' count
+    String name = "a".repeat(LIMIT - 1);
+    assertEquals(List.of("v", "v"), load.loadFromString("- &" + name + " v\n- *" + name));
+  }
+
+  @Test
+  void anchorOverLimitFails() {
+    assertFails("&" + "a".repeat(LIMIT) + " v", "anchor");
+  }
+
+  @Test
+  void aliasOverLimitFails() {
+    assertFails("- &a v\n- *" + "a".repeat(LIMIT), "alias");
+  }
+
+  @Test
+  void readerStateResetAfterAnchorFailure() {
+    assertFails("&" + "a".repeat(LIMIT) + " v", "anchor");
+    assertEquals(Map.of("ok", 1), load.loadFromString("ok: 1"));
   }
 }

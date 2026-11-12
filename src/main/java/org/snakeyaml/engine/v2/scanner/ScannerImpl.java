@@ -938,7 +938,7 @@ public final class ScannerImpl implements Scanner {
     this.allowSimpleKey = false;
 
     // Scan and add ALIAS.
-    Token tok = scanAnchor(false);
+    Token tok = limited(LimitedToken.ALIAS, () -> scanAnchor(false));
     addToken(tok);
   }
 
@@ -957,7 +957,7 @@ public final class ScannerImpl implements Scanner {
     this.allowSimpleKey = false;
 
     // Scan and add ANCHOR.
-    Token tok = scanAnchor(true);
+    Token tok = limited(LimitedToken.ANCHOR, () -> scanAnchor(true));
     addToken(tok);
   }
 
