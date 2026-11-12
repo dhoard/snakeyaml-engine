@@ -57,6 +57,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 import static org.snakeyaml.engine.v2.common.CharConstants.ESCAPE_CODES;
@@ -581,6 +582,29 @@ public final class ScannerImpl implements Scanner {
   /**
    * We always add STREAM-START as the first token and STREAM-END as the last token.
    */
+  /**
+   * Scan a token and limit its size (see SizeLimiter). A token nested in another limited token (a
+   * comment in the header of a block scalar) counts toward the outer token.
+   *
+   * @param kind - the kind of the token which defines its limit
+   * @param scan - scans the token
+   * @param <T> - the result of scanning
+   * @return the result of scan
+   */
+  private <T> T limited(LimitedToken kind, Supplier<T> scan) {
+    if (reader.isTokenOpen()) {
+      return scan.get();
+    }
+    reader.startToken(kind);
+    try {
+      T result = scan.get();
+      reader.endToken(reader.getIndex());
+      return result;
+    } finally {
+      reader.clearToken();
+    }
+  }
+
   private void fetchStreamStart() {
     // Read the token.
     Optional<Mark> mark = reader.getMark();
@@ -979,14 +1003,7 @@ public final class ScannerImpl implements Scanner {
     removePossibleSimpleKey();
 
     // Scan and add SCALAR.
-    List<Token> tok;
-    reader.startScalar();
-    try {
-      tok = scanBlockScalar(style);
-      reader.endScalar(reader.getIndex());
-    } finally {
-      reader.clearScalar();
-    }
+    List<Token> tok = limited(LimitedToken.SCALAR, () -> scanBlockScalar(style));
     addAllTokens(tok);
   }
 
@@ -1015,14 +1032,7 @@ public final class ScannerImpl implements Scanner {
     this.allowSimpleKey = false;
 
     // Scan and add SCALAR.
-    Token tok;
-    reader.startScalar();
-    try {
-      tok = scanFlowScalar(style);
-      reader.endScalar(reader.getIndex());
-    } finally {
-      reader.clearScalar();
-    }
+    Token tok = limited(LimitedToken.SCALAR, () -> scanFlowScalar(style));
     addToken(tok);
   }
 
@@ -1040,11 +1050,11 @@ public final class ScannerImpl implements Scanner {
 
     // Scan and add SCALAR. May change `allow_simple_key`.
     Token tok;
-    reader.startScalar();
+    reader.startToken(LimitedToken.SCALAR);
     try {
       tok = scanPlain(); // checks the size itself, the trailing spaces do not belong to the scalar
     } finally {
-      reader.clearScalar();
+      reader.clearToken();
     }
     addToken(tok);
   }
@@ -2063,15 +2073,15 @@ public final class ScannerImpl implements Scanner {
       endMark = reader.getMark();
       endIndex = reader.getIndex();
       // the whitespace may follow the scalar (it does not belong to it): do not limit it here
-      reader.clearScalar();
+      reader.clearToken();
       spaces = scanPlainSpaces();
-      reader.resumeScalar(startIndex);
+      reader.resumeToken(LimitedToken.SCALAR, startIndex);
       if (spaces.isEmpty() || reader.peek() == '#'
           || (isBlockContext() && this.reader.getColumn() < plainIndent)) {
         break;
       }
     }
-    reader.endScalar(endIndex);
+    reader.endToken(endIndex);
     return new ScalarToken(chunks.toString(), true, startMark, endMark);
   }
 

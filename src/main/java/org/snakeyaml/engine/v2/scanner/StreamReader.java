@@ -18,6 +18,7 @@ import java.io.Reader;
 import java.io.StringReader;
 import java.util.Optional;
 import org.snakeyaml.engine.v2.api.LoadSettings;
+import org.snakeyaml.engine.v2.api.SizeLimiter;
 import org.snakeyaml.engine.v2.common.CharConstants;
 import org.snakeyaml.engine.v2.exceptions.Mark;
 import org.snakeyaml.engine.v2.exceptions.ReaderException;
@@ -45,13 +46,21 @@ public final class StreamReader {
    */
   static final int LOOKAHEAD_SLACK = 1024;
   /**
-   * Max code points in a single scalar (see SizeLimiter.getScalarLimit())
+   * Max code points of single tokens (see LoadSettings.getSizeLimiter())
    */
-  private final int scalarCodePointLimit;
+  private final SizeLimiter sizeLimiter;
   /**
-   * Absolute index where the scalar being scanned starts, or -1 when no scalar is being scanned
+   * Absolute index where the limited token being scanned starts, or -1 when there is none
    */
-  private int scalarStart = -1;
+  private int tokenStart = -1;
+  /**
+   * The kind of the limited token being scanned (valid only when tokenStart &gt;= 0)
+   */
+  private LimitedToken tokenKind = LimitedToken.SCALAR;
+  /**
+   * The limit of the token being scanned (cached tokenKind.limit(sizeLimiter))
+   */
+  private int tokenLimit = Integer.MAX_VALUE;
   /**
    * Read data (as a moving window for the input stream)
    */
@@ -93,7 +102,7 @@ public final class StreamReader {
     this.buffer = new char[loadSettings.getBufferSize() + 1];
     this.useMarks = loadSettings.getUseMarks();
     this.codePointLimit = loadSettings.getCodePointLimit();
-    this.scalarCodePointLimit = loadSettings.getSizeLimiter().getScalarLimit();
+    this.sizeLimiter = loadSettings.getSizeLimiter();
   }
 
   /**
@@ -248,10 +257,10 @@ public final class StreamReader {
         throw new YamlEngineException(
             "The incoming YAML document exceeds the limit: " + codePointLimit + " code points.");
       }
-      // the slack lets the scanner look at the end of a scalar which is exactly at the limit
-      if (scalarStart >= 0
-          && (long) index - scalarStart + size > (long) scalarCodePointLimit + LOOKAHEAD_SLACK) {
-        throw scalarLimitExceeded();
+      // the slack lets the scanner look at the end of a token which is exactly at the limit
+      if (tokenStart >= 0
+          && (long) index - tokenStart + size > (long) tokenLimit + LOOKAHEAD_SLACK) {
+        throw tokenLimitExceeded();
       }
       update();
     }
@@ -314,15 +323,15 @@ public final class StreamReader {
 
   /**
    * ensureEnoughData() does not let the look-ahead go further than the document limit (and, while a
-   * scalar is scanned, the scalar limit) plus slack, so the window never needs more.
+   * limited token is scanned, the token limit) plus slack, so the window never needs more.
    *
    * @return the max capacity the window may grow to
    */
   private long maxWindowCapacity() {
     long max = Math.min(Integer.MAX_VALUE - 8,
         (long) codePointLimit + LOOKAHEAD_SLACK + buffer.length + 1);
-    if (scalarStart >= 0) {
-      max = Math.min(max, (long) scalarCodePointLimit + LOOKAHEAD_SLACK + buffer.length + 1);
+    if (tokenStart >= 0) {
+      max = Math.min(max, (long) tokenLimit + LOOKAHEAD_SLACK + buffer.length + 1);
     }
     return max;
   }
@@ -368,45 +377,57 @@ public final class StreamReader {
   }
 
   /**
-   * Start counting the code points of a scalar (from the current position)
+   * Start counting the code points of a limited token (from the current position)
+   *
+   * @param kind - the kind of the token which defines its limit
    */
-  public void startScalar() {
-    this.scalarStart = this.index;
+  void startToken(LimitedToken kind) {
+    resumeToken(kind, this.index);
   }
 
   /**
-   * Continue counting the code points of a scalar after {@link #clearScalar()}
+   * Continue counting the code points of a limited token after {@link #clearToken()}
    *
-   * @param startIndex - the absolute index (see {@link #getIndex()}) where the scalar starts
+   * @param kind - the kind of the token which defines its limit
+   * @param startIndex - the absolute index (see {@link #getIndex()}) where the token starts
    */
-  public void resumeScalar(int startIndex) {
-    this.scalarStart = startIndex;
+  void resumeToken(LimitedToken kind, int startIndex) {
+    this.tokenKind = kind;
+    this.tokenLimit = kind.limit(sizeLimiter);
+    this.tokenStart = startIndex;
   }
 
   /**
-   * Stop counting the code points of the scalar and check its size
+   * Stop counting the code points of the token and check its size
    *
-   * @param endIndex - the absolute index (see {@link #getIndex()}) where the scalar ends
-   * @throws YamlEngineException if the scalar exceeds the limit
+   * @param endIndex - the absolute index (see {@link #getIndex()}) where the token ends
+   * @throws YamlEngineException if the token exceeds the limit
    */
-  public void endScalar(int endIndex) {
-    int start = this.scalarStart;
-    clearScalar();
-    if (start >= 0 && endIndex - start > scalarCodePointLimit) {
-      throw scalarLimitExceeded();
+  void endToken(int endIndex) {
+    int start = this.tokenStart;
+    clearToken();
+    if (start >= 0 && endIndex - start > tokenLimit) {
+      throw tokenLimitExceeded();
     }
   }
 
   /**
-   * Stop counting the code points of the scalar without the check (when scanning failed)
+   * Stop counting the code points of the token without the check (when scanning failed)
    */
-  public void clearScalar() {
-    this.scalarStart = -1;
+  void clearToken() {
+    this.tokenStart = -1;
   }
 
-  private YamlEngineException scalarLimitExceeded() {
-    return new YamlEngineException(
-        "The incoming YAML scalar exceeds the limit: " + scalarCodePointLimit + " code points.");
+  /**
+   * @return true when the code points of a limited token are being counted
+   */
+  boolean isTokenOpen() {
+    return tokenStart >= 0;
+  }
+
+  private YamlEngineException tokenLimitExceeded() {
+    return new YamlEngineException("The incoming YAML " + tokenKind.label() + " exceeds the limit: "
+        + tokenLimit + " code points.");
   }
 
   /**

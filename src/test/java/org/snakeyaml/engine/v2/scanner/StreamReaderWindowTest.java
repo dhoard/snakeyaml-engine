@@ -14,6 +14,7 @@
 package org.snakeyaml.engine.v2.scanner;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -61,7 +62,7 @@ class StreamReaderWindowTest {
     LoadSettings settings = LoadSettings.builder()
         .setSizeLimiter(SizeLimiter.defaults().withScalarLimit(1000)).setBufferSize(16).build();
     StreamReader reader = new StreamReader(settings, new StringReader("a".repeat(100_000)));
-    reader.startScalar();
+    reader.startToken(LimitedToken.SCALAR);
     YamlEngineException e = assertThrows(YamlEngineException.class, () -> {
       // one read per call, like the scanner
       for (int i = 0; i < 100_000; i++) {
@@ -71,6 +72,36 @@ class StreamReaderWindowTest {
     assertEquals("The incoming YAML scalar exceeds the limit: 1000 code points.", e.getMessage());
     assertTrue(reader.windowCapacity() <= 1000 + StreamReader.LOOKAHEAD_SLACK + 16 + 2,
         "capacity " + reader.windowCapacity());
+  }
+
+  @Test
+  void windowBoundedByCommentLimit() {
+    LoadSettings settings = LoadSettings.builder()
+        .setSizeLimiter(SizeLimiter.defaults().withCommentLimit(1000)).setBufferSize(16).build();
+    StreamReader reader = new StreamReader(settings, new StringReader("#".repeat(100_000)));
+    reader.startToken(LimitedToken.COMMENT);
+    YamlEngineException e = assertThrows(YamlEngineException.class, () -> {
+      for (int i = 0; i < 100_000; i++) {
+        reader.peek(i);
+      }
+    });
+    assertEquals("The incoming YAML comment exceeds the limit: 1000 code points.", e.getMessage());
+    assertTrue(reader.windowCapacity() <= 1000 + StreamReader.LOOKAHEAD_SLACK + 16 + 2,
+        "capacity " + reader.windowCapacity());
+  }
+
+  @Test
+  void endTokenChecksTheLimitAndClears() {
+    LoadSettings settings =
+        LoadSettings.builder().setSizeLimiter(SizeLimiter.defaults().withAnchorLimit(3)).build();
+    StreamReader reader = new StreamReader(settings, "abcdef");
+    reader.startToken(LimitedToken.ALIAS);
+    assertTrue(reader.isTokenOpen());
+    reader.forward(4);
+    YamlEngineException e =
+        assertThrows(YamlEngineException.class, () -> reader.endToken(reader.getIndex()));
+    assertEquals("The incoming YAML alias exceeds the limit: 3 code points.", e.getMessage());
+    assertFalse(reader.isTokenOpen());
   }
 
   @Test
