@@ -1,5 +1,7 @@
 # Scalar Size Limit Implementation Plan
 
+> **Superseded:** `scalarCodePointLimit` and `startScalar()/endScalar()` were replaced by `SizeLimiter` and a generic token region, see `2026-11-12-size-limiter.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Reject any single scalar longer than a configurable number of source code points (default 64 KB), checked while reading, so a malicious document with a huge scalar fails early and `StreamReader.codePointsWindow` stays small.

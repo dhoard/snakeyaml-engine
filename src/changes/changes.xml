@@ -8,8 +8,10 @@
     <body>
         <release version="3.3-SNAPSHOT" date="in GIT" description="Maintenance">
             <action dev="asomov" type="add">
-                Add LoadSettings.scalarCodePointLimit (default 64 KB) to reject huge scalars from untrusted input.
-                The limit is checked while reading. Use setScalarCodePointLimit() to allow larger scalars.
+                Add LoadSettings.sizeLimiter (SizeLimiter) to reject huge tokens from untrusted input: scalars (default 64K),
+                comments (64K), tags and directives (512), anchors and aliases (512 code points). The limits are checked
+                while reading. Use setSizeLimiter(SizeLimiter.defaults().withScalarLimit(...)) to change a limit
+                or SizeLimiter.unlimited() for trusted input.
             </action>
             <action dev="asomov" type="fix">
                 Enforce the code point limit while reading the input, not only between tokens, so a single
