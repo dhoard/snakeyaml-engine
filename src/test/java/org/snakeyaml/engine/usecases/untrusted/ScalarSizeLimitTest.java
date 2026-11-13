@@ -17,6 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.io.FilterReader;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.StringReader;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -136,5 +140,20 @@ class ScalarSizeLimitTest {
   void readerStateResetAfterFailure() {
     assertFails("a".repeat(LIMIT + 1));
     assertEquals(Map.of("ok", 1), load.loadFromString("ok: 1"));
+  }
+
+  @Test
+  void longWhitespaceAfterShortPlainLoadsFromSlowReader() {
+    // the reader delivers one char per read: the char after the whitespace is never pre-buffered
+    String yaml = "k: a" + " ".repeat(5000) + "\nn: b\n";
+    Reader slow = new FilterReader(new StringReader(yaml)) {
+      @Override
+      public int read(char[] cbuf, int off, int len) throws IOException {
+        return super.read(cbuf, off, Math.min(len, 1));
+      }
+    };
+    Map<?, ?> map = (Map<?, ?>) load.loadFromReader(slow);
+    assertEquals("a", map.get("k"));
+    assertEquals("b", map.get("n"));
   }
 }
