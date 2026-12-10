@@ -13,11 +13,6 @@
                 while reading. Use setSizeLimiter(SizeLimiter.defaults().withScalarLimit(...)) to change a limit
                 or SizeLimiter.unlimited() for trusted input.
             </action>
-            <action dev="asomov" type="fix">
-                Enforce the code point limit while reading the input, not only between tokens, so a single
-                long token (quoted or plain scalar, comment) fails before it is fully buffered.
-                Avoid quadratic copying in StreamReader when a long token is scanned
-            </action>
             <action dev="asomov" type="fix" issue="101">
                 Export org.snakeyaml.engine.v2.api.lowlevel, org.snakeyaml.engine.v2.constructor.core and
                 org.snakeyaml.engine.v2.constructor.json from module-info so they can be used from named modules
