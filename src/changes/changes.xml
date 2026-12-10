@@ -7,7 +7,7 @@
     </properties>
     <body>
         <release version="3.3-SNAPSHOT" date="in GIT" description="Maintenance">
-            <action dev="asomov" type="add">
+            <action dev="asomov" type="fix" issue="104">
                 Add LoadSettings.sizeLimiter (SizeLimiter) to reject huge tokens from untrusted input: scalars (default 64K),
                 comments (64K), tags and directives (512), anchors and aliases (512 code points). The limits are checked
                 while reading. Use setSizeLimiter(SizeLimiter.defaults().withScalarLimit(...)) to change a limit
